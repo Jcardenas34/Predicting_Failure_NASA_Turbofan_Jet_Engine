@@ -3,15 +3,32 @@ requires = ["hatchling >= 1.26"]
 build-backend = "hatchling.build"
 
 
-
 [project]
 name = "predicting_failure"
 version = "0.0.1"
 authors = [{name="Juan Cardenas", email="cardenas.juan5453@gmail.com"}]
 description = "A package that will predict failure of a NASA jet engine"
 requires-python = ">=3.11"
-README = "README.MD"
+readme = "README.md"
 license = {text = "MIT"}
+dependencies = [
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "torch",
+    "h5py",
+    "tables",
+    "tqdm",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "ruff",
+    "build",
+    "twine",
+]
 
 [project.urls]
 Homepage = "https://github.com/Jcardenas34/Predicting_Failure_NASA_Turbofan_Jet_Engine/tree/main"
@@ -19,3 +36,25 @@ Homepage = "https://github.com/Jcardenas34/Predicting_Failure_NASA_Turbofan_Jet_
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/predicting_failure"]
+
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["manual"]
+addopts = "-q --strict-markers"
+
+
+[tool.ruff]
+line-length = 100
+extend-exclude = [
+    "notebooks",
+    ".ipynb_checkpoints",
+    ".virtual_documents",
+]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+
+[tool.coverage.run]
+source = ["predicting_failure"]

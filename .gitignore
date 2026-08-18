@@ -5,3 +5,16 @@
 # Files
 *.log
 *.pyc
+
+# Build artifacts
+/dist
+/build
+*.egg-info
+
+# Test & lint caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+__pycache__/

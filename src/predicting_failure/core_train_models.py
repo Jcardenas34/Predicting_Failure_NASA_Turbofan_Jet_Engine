@@ -1,12 +1,10 @@
 import time
-import h5py
+
 import torch
-from tqdm import tqdm
-from sklearn.metrics import accuracy_score
-from predicting_failure.models import Recurrent
+
 from predicting_failure.helpers import EarlyStopping
-from predicting_failure.helpers import load_data
-from predicting_failure.models import Recurrent, SingleRUL
+from predicting_failure.models import SingleRUL
+
 
 def time_function(func):
     def wrapper(*args, **kwargs):
@@ -16,11 +14,21 @@ def time_function(func):
         execution_time = end_time - start_time
         print(f"Function {func.__name__} took {execution_time:.4f} seconds to execute.")
         return result
+
     return wrapper
 
 
 @time_function
-def train_model(model, train_loader, val_loader, loss_function, optimizer, num_epochs:int = 10, patience:int = 5, delta:float=0.001):
+def train_model(
+    model,
+    train_loader,
+    val_loader,
+    loss_function,
+    optimizer,
+    num_epochs: int = 10,
+    patience: int = 5,
+    delta: float = 0.001,
+):
     """
     Train the model using the provided data loader, criterion, and optimizer.
 
@@ -30,7 +38,7 @@ def train_model(model, train_loader, val_loader, loss_function, optimizer, num_e
         criterion: Loss function.
         optimizer: Optimizer for updating model parameters.
         num_epochs: Number of epochs to train the model.
-    
+
     returns:
         model: A trained pytorch model defined in models.py
 
@@ -50,7 +58,6 @@ def train_model(model, train_loader, val_loader, loss_function, optimizer, num_e
         device = torch.device("cpu")
         model.to(device)
 
-    
     early_stopping = EarlyStopping(patience=patience, delta=delta, verbose=True)
 
     # Train using num_epochs
@@ -69,6 +76,7 @@ def train_model(model, train_loader, val_loader, loss_function, optimizer, num_e
             print(outputs[0].item(), targets[0].item())
             loss = loss_function(outputs, targets)
             loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
             optimizer.step()
             running_loss += loss.item()
 
@@ -81,17 +89,20 @@ def train_model(model, train_loader, val_loader, loss_function, optimizer, num_e
                 output = model(data)
                 loss = loss_function(output, target)
                 val_loss += loss.item()
-        
-        # Average validation loss
-        val_loss /= len(val_loader)
 
-        print(f'Epoch [{epoch + 1}/{num_epochs}], Average Loss: {running_loss / len(train_loader):.4f}, Average Val Loss: {val_loss / len(val_loader):.4f}')
+        # Average both losses once, then use them consistently for printing and early stopping
+        avg_train_loss = running_loss / len(train_loader)
+        avg_val_loss = val_loss / len(val_loader)
+
+        print(
+            f"Epoch [{epoch + 1}/{num_epochs}], Average Loss: {avg_train_loss:.4f}, Average Val Loss: {avg_val_loss:.4f}"
+        )
         model_path = f"models/RUL_regressor_unit1_epoch_{epoch}.pth"
         torch.save(model.state_dict(), model_path)
 
         # Check early stopping condition
-        early_stopping.check_early_stop(val_loss)
-        
+        early_stopping.check_early_stop(avg_val_loss)
+
         if early_stopping.stop_training:
             print(f"Early stopping at epoch {epoch}")
             break
@@ -99,8 +110,8 @@ def train_model(model, train_loader, val_loader, loss_function, optimizer, num_e
     return model
 
 
-def evaluate_model(model_path:str, data_path:str, eval_loader, loss_function):
-    '''
+def evaluate_model(model_path: str, data_path: str, eval_loader, loss_function):
+    """
     Evaluates model input where input is passed as an hdf5 file
 
     args:
@@ -109,32 +120,28 @@ def evaluate_model(model_path:str, data_path:str, eval_loader, loss_function):
         eval_loader:
         loss_function ()::
 
-    '''
+    """
 
     # 1. Initialize the model
     # model = Recurrent()
     model = SingleRUL()
-
-
-
 
     if torch.cuda.is_available():
         print("Using GPU")
         state_dict = torch.load(model_path)
     else:
         print("No GPU, using CPU")
-        state_dict = torch.load(model_path, weights_only=True, map_location=torch.device('cpu'))
+        state_dict = torch.load(model_path, weights_only=True, map_location=torch.device("cpu"))
 
     model.load_state_dict(state_dict)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
 
-
     # Initialize variables to store evaluation metrics
     total_loss = 0
-    all_predictions = []
-    all_labels = []
+    # all_predictions = []
+    # all_labels = []
 
     model.eval()
     # Perform evaluation
@@ -153,19 +160,15 @@ def evaluate_model(model_path:str, data_path:str, eval_loader, loss_function):
             # all_labels.extend(labels.cpu().numpy())
             print("Predictions, Labels")
             # for i,j in zip(outputs[sample],labels[sample]):
-            for i,j in zip(outputs,labels):
+            for i, j in zip(outputs, labels):
                 print(f"{i.item():2f}, {j.item():2f}")
-            sample+=1
-
+            sample += 1
 
     # Calculate average loss and accuracy
     # average_loss = total_loss / len(eval_loader)
-
 
     # # accuracy = accuracy_score(all_labels, all_predictions)
 
     # # Print the results
     # print(f"Average Test Loss: {average_loss:.4f}")
     # print(f"Test Accuracy: {accuracy:.4f}")
-
-
